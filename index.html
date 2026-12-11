@@ -1,0 +1,1422 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>圖片浮水印工具</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root {
+        --bg: #eef1f5;
+        --panel: #ffffff;
+        --panel-2: #f6f8fa;
+        --ink: #17202b;
+        --ink-2: #5a6a7a;
+        --line: #d8dfe7;
+        --accent: #0f766e;
+        --accent-ink: #ffffff;
+        --accent-soft: #e0f2f0;
+        --danger: #b42318;
+        --checker-a: #dfe4ea;
+        --checker-b: #f4f6f8;
+        --shadow: 0 10px 30px rgba(23, 32, 43, .10);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #10151c;
+          --panel: #1a212c;
+          --panel-2: #222b38;
+          --ink: #e8edf2;
+          --ink-2: #9fb0c1;
+          --line: #33405280;
+          --line: #334052;
+          --accent: #2dd4bf;
+          --accent-ink: #06231f;
+          --accent-soft: #123a35;
+          --danger: #f97066;
+          --checker-a: #2a3442;
+          --checker-b: #1c242f;
+          --shadow: 0 10px 30px rgba(0, 0, 0, .35);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 40px; }
+      header.top { margin: 4px 0 18px; }
+      header.top h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: .02em; }
+      header.top p { margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.6; }
+
+      /* Tool mode switch */
+      .toolswitch {
+        display: flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+        background: var(--panel); box-shadow: var(--shadow); margin-bottom: 18px;
+      }
+      .toolswitch button {
+        flex: 1; border: none; background: transparent; color: var(--ink-2);
+        font: inherit; font-size: 15px; font-weight: 600; padding: 13px 10px;
+        cursor: pointer; min-height: 48px;
+      }
+      .toolswitch button.on { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+
+      .layout { display: grid; grid-template-columns: 340px 1fr; gap: 18px; align-items: start; }
+      @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        box-shadow: var(--shadow);
+        padding: 18px;
+      }
+      .panel h2 { font-size: 15px; margin: 0 0 12px; }
+      .panel h2 .step {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 22px; height: 22px; border-radius: 50%;
+        background: var(--accent); color: var(--accent-ink);
+        font-size: 12px; font-weight: 700; margin-right: 8px; vertical-align: 2px;
+      }
+
+      /* Dropzone */
+      .dropzone {
+        border: 2px dashed var(--line);
+        border-radius: 12px;
+        padding: 26px 16px;
+        text-align: center;
+        cursor: pointer;
+        background: var(--panel-2);
+        transition: border-color .15s, background .15s;
+      }
+      .dropzone:hover, .dropzone.drag { border-color: var(--accent); background: var(--accent-soft); }
+      .dropzone .big { font-size: 15px; font-weight: 600; margin: 8px 0 4px; }
+      .dropzone .small { font-size: 12.5px; color: var(--ink-2); line-height: 1.6; }
+      .dropzone svg { color: var(--accent); }
+      .fileinfo { display: none; margin-top: 12px; font-size: 13px; line-height: 1.7; color: var(--ink-2); word-break: break-all; }
+      .fileinfo b { color: var(--ink); }
+      .fileinfo .row { display: flex; justify-content: space-between; gap: 10px; }
+      .linkbtn {
+        background: none; border: none; color: var(--accent); cursor: pointer;
+        font: inherit; font-size: 13px; padding: 6px 2px; text-decoration: underline;
+      }
+
+      /* Merge slots */
+      .slots { display: flex; flex-direction: column; gap: 12px; }
+      .slot { border: 1px solid var(--line); border-radius: 11px; padding: 10px; background: var(--panel-2); }
+      .slot-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; min-height: 28px; }
+      .slot-num { font-size: 13px; font-weight: 700; }
+      .slot-remove {
+        background: none; border: none; color: var(--danger); cursor: pointer;
+        font: inherit; font-size: 12.5px; padding: 4px 2px; text-decoration: underline;
+      }
+      .slot-drop {
+        border: 2px dashed var(--line); border-radius: 9px; min-height: 84px;
+        display: flex; align-items: center; justify-content: center;
+        cursor: pointer; background: var(--panel); overflow: hidden;
+        text-align: center; padding: 8px; transition: border-color .15s, background .15s;
+      }
+      .slot-drop:hover, .slot-drop.drag { border-color: var(--accent); background: var(--accent-soft); }
+      .slot-drop img { max-width: 100%; max-height: 150px; display: block; border-radius: 6px; pointer-events: none; }
+      .slot-empty { color: var(--ink-2); font-size: 13px; line-height: 1.6; pointer-events: none; }
+      .slot-info { font-size: 12px; color: var(--ink-2); margin-top: 7px; word-break: break-all; line-height: 1.5; }
+      .merge-hint { font-size: 12.5px; color: var(--ink-2); line-height: 1.6; margin-top: 12px; }
+
+      /* Controls */
+      .field { margin-bottom: 16px; }
+      .field:last-child { margin-bottom: 0; }
+      .field label, .field .lab { display: block; font-size: 13px; font-weight: 600; margin-bottom: 7px; }
+      .field .val { color: var(--ink-2); font-weight: 400; margin-left: 6px; font-variant-numeric: tabular-nums; }
+      input[type="text"] {
+        width: 100%; padding: 10px 12px; font: inherit; font-size: 15px;
+        border: 1px solid var(--line); border-radius: 9px;
+        background: var(--panel-2); color: var(--ink);
+      }
+      input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+      input[type="range"] { width: 100%; accent-color: var(--accent); height: 32px; cursor: pointer; }
+
+      .seg { display: flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+      .seg button {
+        flex: 1; border: none; background: var(--panel-2); color: var(--ink-2);
+        font: inherit; font-size: 14px; padding: 9px 4px; cursor: pointer; min-height: 40px;
+      }
+      .seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+
+      .posgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 168px; }
+      .posgrid button {
+        height: 40px; border: 1px solid var(--line); border-radius: 8px;
+        background: var(--panel-2); cursor: pointer; position: relative; padding: 0;
+      }
+      .posgrid button::after {
+        content: ""; position: absolute; width: 9px; height: 9px; border-radius: 2px;
+        background: var(--ink-2); opacity: .45;
+      }
+      .posgrid button[data-pos="tl"]::after { top: 6px; left: 6px; }
+      .posgrid button[data-pos="tc"]::after { top: 6px; left: 50%; transform: translateX(-50%); }
+      .posgrid button[data-pos="tr"]::after { top: 6px; right: 6px; }
+      .posgrid button[data-pos="ml"]::after { top: 50%; left: 6px; transform: translateY(-50%); }
+      .posgrid button[data-pos="mc"]::after { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+      .posgrid button[data-pos="mr"]::after { top: 50%; right: 6px; transform: translateY(-50%); }
+      .posgrid button[data-pos="bl"]::after { bottom: 6px; left: 6px; }
+      .posgrid button[data-pos="bc"]::after { bottom: 6px; left: 50%; transform: translateX(-50%); }
+      .posgrid button[data-pos="br"]::after { bottom: 6px; right: 6px; }
+      .posgrid button.on { border-color: var(--accent); background: var(--accent-soft); }
+      .posgrid button.on::after { background: var(--accent); opacity: 1; }
+
+      .colorrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+      input[type="color"] {
+        width: 52px; height: 40px; padding: 2px; border: 1px solid var(--line);
+        border-radius: 9px; background: var(--panel-2); cursor: pointer;
+      }
+      .swatch {
+        width: 40px; height: 40px; border-radius: 9px; border: 1px solid var(--line);
+        cursor: pointer; padding: 0;
+      }
+      .swatch.white { background: #ffffff; }
+      .swatch.black { background: #111111; }
+
+      .hidden { display: none !important; }
+
+      /* Preview */
+      .stage {
+        border-radius: 10px; overflow: hidden;
+        background:
+          conic-gradient(var(--checker-a) 25%, var(--checker-b) 0 50%, var(--checker-a) 0 75%, var(--checker-b) 0);
+        background-size: 22px 22px;
+        display: flex; align-items: center; justify-content: center;
+        min-height: 300px;
+      }
+      .stage canvas { max-width: 100%; height: auto; display: block; }
+      .stage .empty { color: var(--ink-2); font-size: 14px; padding: 60px 20px; text-align: center; line-height: 1.8; }
+      .meta { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; font-size: 13px; color: var(--ink-2); }
+      .meta b { color: var(--ink); font-weight: 600; }
+
+      .download {
+        width: 100%; margin-top: 16px; border: none; cursor: pointer;
+        background: var(--accent); color: var(--accent-ink);
+        font: inherit; font-size: 16px; font-weight: 700;
+        padding: 14px; border-radius: 11px; min-height: 52px;
+      }
+      .download:disabled { opacity: .45; cursor: not-allowed; }
+      .dl-note { font-size: 12.5px; color: var(--ink-2); text-align: center; margin-top: 8px; line-height: 1.6; }
+      .err { color: var(--danger); font-size: 13px; margin-top: 10px; display: none; line-height: 1.6; }
+      input[type="date"] {
+        width: 100%; padding: 10px 12px; font: inherit; font-size: 15px;
+        border: 1px solid var(--line); border-radius: 9px;
+        background: var(--panel-2); color: var(--ink);
+      }
+      input[type="date"]:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+      .seg3 button { font-size: 13px; padding: 9px 2px; }
+      .toggle {
+        border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px;
+        background: var(--panel-2); color: var(--ink-2);
+        font: inherit; font-size: 13px; cursor: pointer; min-height: 34px;
+      }
+      .toggle.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 700; }
+      .layerblock { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+      .layerhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+      .layerhead span { font-size: 14px; font-weight: 700; }
+      .xygrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+      .stage canvas { touch-action: none; cursor: grab; }
+      .draghint { font-size: 12.5px; color: var(--ink-2); margin-top: 10px; line-height: 1.6; }
+      footer.note { margin-top: 18px; font-size: 12.5px; color: var(--ink-2); line-height: 1.7; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <h1>圖片浮水印工具</h1>
+        <p>在這台裝置上直接處理：單張圖片打上浮水印，或分開上載最多三張圖片合併成一張（直向、橫向或上下層疊圖），再加上可自由移動、縮放的自訂文字與日期後下載。匯出維持原始解析度。</p>
+      </header>
+
+      <div class="toolswitch" role="group" aria-label="工具模式">
+        <button type="button" id="toolSingle" class="on">單張浮水印</button>
+        <button type="button" id="toolMerge">合併圖片（最多 3 張）</button>
+      </div>
+
+      <div class="layout">
+        <div style="display:flex; flex-direction:column; gap:18px;">
+          <section class="panel">
+            <h2><span class="step">1</span><span id="step1Label">載入圖片</span></h2>
+
+            <div id="singleUpload">
+              <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="選擇圖片">
+                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>
+                </svg>
+                <div class="big">點這裡選擇圖片，或把圖片拖進來</div>
+                <div class="small">支援 JPG、PNG、WebP、BMP、GIF（GIF 只取第一格）<br/>也可以直接貼上（Ctrl / Cmd + V）</div>
+              </div>
+              <input type="file" id="fileInput" accept="image/*" class="hidden" />
+              <div class="fileinfo" id="fileinfo">
+                <div class="row"><span>檔名</span><b id="fiName">—</b></div>
+                <div class="row"><span>尺寸</span><b id="fiSize">—</b></div>
+                <div class="row"><span>格式</span><b id="fiType">—</b></div>
+                <button class="linkbtn" id="removeBtn" type="button">移除這張圖片</button>
+              </div>
+            </div>
+
+            <div id="mergeUpload" class="hidden">
+              <div class="slots" id="slots"></div>
+              <div class="merge-hint" id="mergeCount">已載入 0 / 3 張，至少需要 2 張才能合併下載。合併順序就是圖片 1 → 2 → 3 的順序。</div>
+            </div>
+
+            <div class="err" id="loadErr"></div>
+          </section>
+
+          <section class="panel hidden" id="mergePanel">
+            <h2>合併設定</h2>
+
+            <div class="field">
+              <span class="lab">合併方向</span>
+              <div class="seg seg3" role="group" aria-label="合併方式">
+                <button type="button" id="dirV" class="on">直向（上下排）</button>
+                <button type="button" id="dirH">橫向（左右排）</button>
+                <button type="button" id="dirOverlay">上下層（疊圖）</button>
+              </div>
+            </div>
+
+            <div class="field" id="mGapField">
+              <label for="mGapRange">圖片間距<span class="val" id="mGapVal"></span></label>
+              <input type="range" id="mGapRange" min="0" max="200" step="2" value="16" />
+            </div>
+
+            <div class="field" id="mBgField">
+              <span class="lab">間距底色</span>
+              <div class="colorrow">
+                <input type="color" id="mBgColor" value="#ffffff" aria-label="自訂底色" />
+                <button type="button" class="swatch white" id="mBgWhite" aria-label="白色底"></button>
+                <button type="button" class="swatch black" id="mBgBlack" aria-label="黑色底"></button>
+              </div>
+            </div>
+
+            <div id="overlayFields" class="hidden">
+              <div class="field">
+                <span class="lab">要調整的上層圖片</span>
+                <div class="seg" role="group" aria-label="選擇上層圖片">
+                  <button type="button" id="ovBtn1" class="on">圖片 2</button>
+                  <button type="button" id="ovBtn2">圖片 3</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="ovSizeRange">上層圖片大小<span class="val" id="ovSizeVal"></span></label>
+                <input type="range" id="ovSizeRange" min="8" max="100" step="1" value="38" />
+              </div>
+              <div class="field">
+                <label for="ovOpacityRange">上層圖片不透明度<span class="val" id="ovOpacityVal"></span></label>
+                <input type="range" id="ovOpacityRange" min="10" max="100" step="1" value="100" />
+              </div>
+              <div class="xygrid">
+                <div class="field">
+                  <label for="ovXRange">水平位置<span class="val" id="ovXVal"></span></label>
+                  <input type="range" id="ovXRange" min="0" max="100" step="1" value="68" />
+                </div>
+                <div class="field">
+                  <label for="ovYRange">垂直位置<span class="val" id="ovYVal"></span></label>
+                  <input type="range" id="ovYRange" min="0" max="100" step="1" value="68" />
+                </div>
+              </div>
+              <div class="merge-hint">上下層方式：第一張載入的圖片是底圖，鋪滿整個畫面；其他圖片疊在上面。在右邊預覽圖上點選上層圖片就能直接拖移位置，拖右下角的橘色圓點可以改大小，也可以用上面的滑桿調整。</div>
+            </div>
+
+            <div class="merge-hint" style="margin-top:0;" id="mergeModeHint">直向合併時，各張會等比例縮放到相同寬度；橫向合併時，會縮放到相同高度。浮水印會套用在合併後的整張圖片上，使用下方第 2 步的浮水印設定。</div>
+          </section>
+
+          <section class="panel">
+            <h2><span class="step">2</span>浮水印設定</h2>
+
+            <div class="field">
+              <label for="wmText">浮水印文字</label>
+              <input type="text" id="wmText" value="© 我的浮水印" placeholder="輸入要印在圖片上的文字" maxlength="80" />
+            </div>
+
+            <div class="field">
+              <span class="lab">排列方式</span>
+              <div class="seg" role="group" aria-label="排列方式">
+                <button type="button" id="modeSingle" class="on">單一浮水印</button>
+                <button type="button" id="modeTile">整張平鋪</button>
+              </div>
+            </div>
+
+            <div class="field" id="posField">
+              <span class="lab">位置</span>
+              <div class="posgrid" id="posgrid">
+                <button type="button" data-pos="tl" aria-label="左上"></button>
+                <button type="button" data-pos="tc" aria-label="上中"></button>
+                <button type="button" data-pos="tr" aria-label="右上"></button>
+                <button type="button" data-pos="ml" aria-label="左中"></button>
+                <button type="button" data-pos="mc" aria-label="正中央"></button>
+                <button type="button" data-pos="mr" aria-label="右中"></button>
+                <button type="button" data-pos="bl" aria-label="左下"></button>
+                <button type="button" data-pos="bc" aria-label="下中"></button>
+                <button type="button" data-pos="br" class="on" aria-label="右下"></button>
+              </div>
+            </div>
+
+            <div class="field hidden" id="gapField">
+              <label for="gapRange">平鋪間距<span class="val" id="gapVal"></span></label>
+              <input type="range" id="gapRange" min="80" max="500" step="10" value="260" />
+            </div>
+
+            <div class="field">
+              <label for="sizeRange">文字大小<span class="val" id="sizeVal"></span></label>
+              <input type="range" id="sizeRange" min="1" max="15" step="0.5" value="4" />
+            </div>
+
+            <div class="field">
+              <label for="opacityRange">不透明度<span class="val" id="opacityVal"></span></label>
+              <input type="range" id="opacityRange" min="5" max="100" step="1" value="55" />
+            </div>
+
+            <div class="field">
+              <label for="rotateRange">旋轉角度<span class="val" id="rotateVal"></span></label>
+              <input type="range" id="rotateRange" min="-45" max="45" step="1" value="0" />
+            </div>
+
+            <div class="field">
+              <span class="lab">文字顏色</span>
+              <div class="colorrow">
+                <input type="color" id="colorInput" value="#ffffff" aria-label="自訂顏色" />
+                <button type="button" class="swatch white" id="swWhite" aria-label="白色"></button>
+                <button type="button" class="swatch black" id="swBlack" aria-label="黑色"></button>
+              </div>
+            </div>
+
+            <div class="field hidden" id="qualityField">
+              <label for="qualityRange">JPEG 品質<span class="val" id="qualityVal"></span></label>
+              <input type="range" id="qualityRange" min="50" max="100" step="1" value="92" />
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2><span class="step">3</span>文字與日期圖層</h2>
+            <div class="merge-hint" style="margin-top:0;">加上自訂文字或日期後，在右邊預覽圖上點選它就能直接拖移位置，拖右下角的橘色圓點改大小，也可以用下方滑桿微調。單張和合併模式都能使用。</div>
+
+            <div class="layerblock">
+              <div class="layerhead"><span>自訂文字</span><button type="button" class="toggle on" id="textToggle">開啟中</button></div>
+              <div id="textFields">
+                <div class="field">
+                  <label for="customText">文字內容</label>
+                  <input type="text" id="customText" placeholder="例如：我的作品 · 請勿轉載" maxlength="60" />
+                </div>
+                <div class="field">
+                  <label for="textSizeRange">文字大小<span class="val" id="textSizeVal"></span></label>
+                  <input type="range" id="textSizeRange" min="2" max="15" step="0.5" value="6" />
+                </div>
+                <div class="field">
+                  <label for="textOpacityRange">不透明度<span class="val" id="textOpacityVal"></span></label>
+                  <input type="range" id="textOpacityRange" min="10" max="100" step="1" value="90" />
+                </div>
+                <div class="xygrid">
+                  <div class="field">
+                    <label for="textXRange">水平位置<span class="val" id="textXVal"></span></label>
+                    <input type="range" id="textXRange" min="0" max="100" step="1" value="50" />
+                  </div>
+                  <div class="field">
+                    <label for="textYRange">垂直位置<span class="val" id="textYVal"></span></label>
+                    <input type="range" id="textYRange" min="0" max="100" step="1" value="22" />
+                  </div>
+                </div>
+                <div class="field">
+                  <span class="lab">文字顏色</span>
+                  <div class="colorrow">
+                    <input type="color" id="textColor" value="#ffffff" aria-label="自訂文字顏色" />
+                    <button type="button" class="swatch white" id="textSwWhite" aria-label="白色"></button>
+                    <button type="button" class="swatch black" id="textSwBlack" aria-label="黑色"></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="layerblock">
+              <div class="layerhead"><span>日期</span><button type="button" class="toggle" id="dateToggle">已關閉</button></div>
+              <div id="dateFields" class="hidden">
+                <div class="field">
+                  <label for="dateInput">日期</label>
+                  <input type="date" id="dateInput" />
+                </div>
+                <div class="field">
+                  <span class="lab">日期格式</span>
+                  <div class="seg" role="group" aria-label="日期格式">
+                    <button type="button" id="dateFmtSlash" class="on">2026/12/11</button>
+                    <button type="button" id="dateFmtCn">2026年12月11日</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="dateSizeRange">日期大小<span class="val" id="dateSizeVal"></span></label>
+                  <input type="range" id="dateSizeRange" min="2" max="15" step="0.5" value="4.5" />
+                </div>
+                <div class="field">
+                  <label for="dateOpacityRange">不透明度<span class="val" id="dateOpacityVal"></span></label>
+                  <input type="range" id="dateOpacityRange" min="10" max="100" step="1" value="90" />
+                </div>
+                <div class="xygrid">
+                  <div class="field">
+                    <label for="dateXRange">水平位置<span class="val" id="dateXVal"></span></label>
+                    <input type="range" id="dateXRange" min="0" max="100" step="1" value="50" />
+                  </div>
+                  <div class="field">
+                    <label for="dateYRange">垂直位置<span class="val" id="dateYVal"></span></label>
+                    <input type="range" id="dateYRange" min="0" max="100" step="1" value="88" />
+                  </div>
+                </div>
+                <div class="field">
+                  <span class="lab">日期顏色</span>
+                  <div class="colorrow">
+                    <input type="color" id="dateColor" value="#ffffff" aria-label="自訂日期顏色" />
+                    <button type="button" class="swatch white" id="dateSwWhite" aria-label="白色"></button>
+                    <button type="button" class="swatch black" id="dateSwBlack" aria-label="黑色"></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <section class="panel">
+          <h2><span class="step">4</span>預覽與下載</h2>
+          <div class="stage" id="stage">
+            <div class="empty" id="stageEmpty">還沒有圖片<br/>先從左邊載入一張圖片，浮水印會即時出現在這裡</div>
+            <canvas id="canvas" class="hidden"></canvas>
+          </div>
+          <div class="draghint hidden" id="dragHint">小提示：在預覽圖上點選文字、日期或上層圖片，可以直接拖移位置；拖右下角的橘色圓點可以改大小。</div>
+          <div class="meta" id="metaBar" style="display:none;">
+            <span>輸出尺寸 <b id="mSize">—</b></span>
+            <span>輸出格式 <b id="mType">—</b></span>
+            <span>輸出檔名 <b id="mName">—</b></span>
+          </div>
+          <button class="download" id="downloadBtn" type="button" disabled>下載加浮水印的圖片</button>
+          <div class="dl-note" id="dlNote">下載的檔案與原圖相同格式、相同解析度。</div>
+        </section>
+      </div>
+
+      <footer class="note">所有處理都在你的瀏覽器裡完成，圖片不會上傳到任何伺服器。</footer>
+    </div>
+
+    <script>
+      (function () {
+        var dropzone = document.getElementById('dropzone');
+        var fileInput = document.getElementById('fileInput');
+        var canvas = document.getElementById('canvas');
+        var ctx = canvas.getContext('2d');
+        var stageEmpty = document.getElementById('stageEmpty');
+        var downloadBtn = document.getElementById('downloadBtn');
+        var loadErr = document.getElementById('loadErr');
+        var dlNote = document.getElementById('dlNote');
+
+        var appMode = 'single'; // 'single' | 'merge'
+
+        /* ---------- single-image state ---------- */
+        var img = null;
+        var srcName = '';
+        var srcBase = '';
+        var srcExt = '';
+        var srcMime = '';
+        var outMime = 'image/png';
+        var outExt = 'png';
+
+        /* ---------- merge state ---------- */
+        var mergeImgs = [null, null, null]; // {img, name, base, mime, url}
+        var mergeState = { dir: 'v', gap: 16, bg: '#ffffff' };
+
+        /* ---------- draggable layer state ---------- */
+        var overlayTf = [
+          { cx: 0.32, cy: 0.30, scale: 0.30, opacity: 100 },
+          { cx: 0.68, cy: 0.68, scale: 0.38, opacity: 100 },
+          { cx: 0.36, cy: 0.66, scale: 0.30, opacity: 100 }
+        ];
+        var textLayer = { on: true, text: '', sizePct: 6, opacity: 90, color: '#ffffff', cx: 0.5, cy: 0.22 };
+        var dateLayer = { on: false, sizePct: 4.5, opacity: 90, color: '#ffffff', cx: 0.5, cy: 0.88, fmt: 'slash' };
+        var selectedId = null; // 'text' | 'date' | 'ov1' | 'ov2'
+        var ovSelIdx = 1;
+        var mergeOutMime = 'image/png';
+        var mergeOutExt = 'png';
+
+        var state = {
+          text: document.getElementById('wmText').value,
+          mode: 'single',
+          pos: 'br',
+          sizePct: 4,
+          opacity: 55,
+          rotate: 0,
+          color: '#ffffff',
+          gap: 260,
+          quality: 92
+        };
+
+        var SUPPORTED = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/bmp': 'bmp' };
+
+        function showErr(msg) {
+          loadErr.textContent = msg;
+          loadErr.style.display = msg ? 'block' : 'none';
+        }
+
+        function isImageFile(file) {
+          return /^image\//.test(file.type) || /\.(jpe?g|png|webp|bmp|gif)$/i.test(file.name || '');
+        }
+
+        function mimeFor(file) {
+          var name = file.name || 'image.png';
+          var dot = name.lastIndexOf('.');
+          var ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : 'png';
+          return file.type || ('image/' + (ext === 'jpg' ? 'jpeg' : ext));
+        }
+
+        function baseOf(name) {
+          var dot = name.lastIndexOf('.');
+          return dot > 0 ? name.slice(0, dot) : name;
+        }
+
+        function outFor(mime) {
+          if (SUPPORTED[mime]) return { mime: mime, ext: SUPPORTED[mime] };
+          if (mime === 'image/gif') return { mime: 'image/gif', ext: 'gif' };
+          return { mime: 'image/png', ext: 'png' };
+        }
+
+        function outFileName() {
+          return (srcBase || 'image') + '_浮水印.' + outExt;
+        }
+
+        function mergeCount() {
+          return mergeImgs.filter(Boolean).length;
+        }
+
+        function mergeFileName() {
+          var first = mergeImgs.filter(Boolean)[0];
+          return ((first && first.base) || 'image') + '_合併_浮水印.' + mergeOutExt;
+        }
+
+        function currentOutMime() {
+          return appMode === 'merge' ? mergeOutMime : outMime;
+        }
+
+        function updateQualityVisibility() {
+          document.getElementById('qualityField').classList.toggle('hidden', currentOutMime() !== 'image/jpeg');
+        }
+
+        /* ---------- stage / meta refresh ---------- */
+        function refreshStage() {
+          var has, canDownload;
+          if (appMode === 'single') {
+            has = !!img;
+            canDownload = !!img;
+            downloadBtn.textContent = '下載加浮水印的圖片';
+            if (has) {
+              document.getElementById('mSize').textContent = img.naturalWidth + ' × ' + img.naturalHeight + ' px';
+              document.getElementById('mType').textContent = outExt.toUpperCase();
+              document.getElementById('mName').textContent = outFileName();
+            }
+          } else {
+            var n = mergeCount();
+            has = n > 0;
+            canDownload = n >= 2;
+            downloadBtn.textContent = '下載合併後的圖片';
+            document.getElementById('mergeCount').textContent =
+              '已載入 ' + n + ' / 3 張' + (n < 2 ? '，至少需要 2 張才能合併下載' : '，可以下載了') +
+              (mergeState.dir === 'overlay' ? '。上下層方式：先載入的是底圖，後載入的疊在上層。' : '。合併順序就是圖片 1 → 2 → 3 的順序。');
+            if (has) {
+              var L = mergeLayout();
+              if (L) {
+                document.getElementById('mSize').textContent = L.W + ' × ' + L.H + ' px';
+                document.getElementById('mType').textContent = mergeOutExt.toUpperCase();
+                document.getElementById('mName').textContent = mergeFileName();
+              }
+            }
+          }
+          canvas.classList.toggle('hidden', !has);
+          stageEmpty.classList.toggle('hidden', has);
+          if (!has) {
+            stageEmpty.innerHTML = appMode === 'single'
+              ? '還沒有圖片<br/>先從左邊載入一張圖片，浮水印會即時出現在這裡'
+              : '還沒有圖片<br/>先從左邊分開載入 2～3 張圖片，合併結果會即時出現在這裡';
+          }
+          document.getElementById('metaBar').style.display = has ? 'flex' : 'none';
+          downloadBtn.disabled = !canDownload;
+          updateQualityVisibility();
+          updateDragHint();
+        }
+
+        /* ---------- watermark drawing (shared) ---------- */
+        function hexToRgba(hex, alpha) {
+          var h = hex.replace('#', '');
+          if (h.length === 3) h = h.split('').map(function (c) { return c + c; }).join('');
+          var n = parseInt(h, 16);
+          return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + alpha + ')';
+        }
+
+        function applyWatermark(c, W, H) {
+          var text = state.text;
+          if (!text) return;
+          var fontPx = Math.max(10, Math.round(W * state.sizePct / 100));
+          c.font = '700 ' + fontPx + 'px "PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif';
+          c.fillStyle = hexToRgba(state.color, state.opacity / 100);
+          c.textBaseline = 'middle';
+          var rad = state.rotate * Math.PI / 180;
+
+          if (state.mode === 'tile') {
+            var tw = c.measureText(text).width;
+            var stepX = Math.max(tw + fontPx * 0.8, state.gap * W / 1600);
+            var stepY = Math.max(fontPx * 3, state.gap * W / 1600 * 0.62);
+            c.save();
+            c.translate(W / 2, H / 2);
+            c.rotate(rad);
+            c.textAlign = 'center';
+            var diag = Math.sqrt(W * W + H * H);
+            for (var y = -diag / 2; y <= diag / 2; y += stepY) {
+              var offset = (Math.round((y + diag / 2) / stepY) % 2) ? stepX / 2 : 0;
+              for (var x = -diag / 2; x <= diag / 2; x += stepX) {
+                c.fillText(text, x + offset, y);
+              }
+            }
+            c.restore();
+          } else {
+            var pad = Math.round(W * 0.03);
+            var col = state.pos.charAt(1), row = state.pos.charAt(0);
+            var x, align;
+            if (col === 'l') { x = pad; align = 'left'; }
+            else if (col === 'c') { x = W / 2; align = 'center'; }
+            else { x = W - pad; align = 'right'; }
+            var y;
+            if (row === 't') y = pad + fontPx / 2;
+            else if (row === 'm') y = H / 2;
+            else y = H - pad - fontPx / 2;
+            c.save();
+            c.translate(x, y);
+            c.rotate(rad);
+            c.textAlign = align;
+            c.fillText(text, 0, 0);
+            c.restore();
+          }
+        }
+
+        /* ---------- merge geometry ---------- */
+        function mergeLayout() {
+          var items = mergeImgs.filter(Boolean);
+          if (!items.length) return null;
+          if (mergeState.dir === 'overlay') {
+            var base0 = items[0];
+            return { W: base0.img.naturalWidth, H: base0.img.naturalHeight, placed: [{ img: base0.img, x: 0, y: 0, w: base0.img.naturalWidth, h: base0.img.naturalHeight }] };
+          }
+          var gap = mergeState.gap;
+          var placed = [], i, it, s, dw, dh;
+          if (mergeState.dir === 'v') {
+            var W = 0;
+            for (i = 0; i < items.length; i++) W = Math.max(W, items[i].img.naturalWidth);
+            var y = 0;
+            for (i = 0; i < items.length; i++) {
+              it = items[i];
+              s = W / it.img.naturalWidth;
+              dw = W; dh = Math.round(it.img.naturalHeight * s);
+              placed.push({ img: it.img, x: 0, y: y, w: dw, h: dh });
+              y += dh + gap;
+            }
+            return { W: W, H: y - gap, placed: placed };
+          }
+          var H = 0;
+          for (i = 0; i < items.length; i++) H = Math.max(H, items[i].img.naturalHeight);
+          var x = 0;
+          for (i = 0; i < items.length; i++) {
+            it = items[i];
+            s = H / it.img.naturalHeight;
+            dh = H; dw = Math.round(it.img.naturalWidth * s);
+            placed.push({ img: it.img, x: x, y: 0, w: dw, h: dh });
+            x += dw + gap;
+          }
+          return { W: x - gap, H: H, placed: placed };
+        }
+
+        /* ---------- draggable layers: geometry & drawing ---------- */
+        function baseIndex() {
+          for (var i = 0; i < mergeImgs.length; i++) if (mergeImgs[i]) return i;
+          return -1;
+        }
+
+        function overlayBBox(idx, W, H) {
+          var tf = overlayTf[idx];
+          var im = mergeImgs[idx].img;
+          var w = W * tf.scale;
+          var h = w * im.naturalHeight / im.naturalWidth;
+          return { x: tf.cx * W - w / 2, y: tf.cy * H - h / 2, w: w, h: h };
+        }
+
+        function dateContent() {
+          var el = document.getElementById('dateInput');
+          var v = el ? el.value : '';
+          if (!v) return '';
+          var p = v.split('-');
+          if (p.length !== 3) return v;
+          if (dateLayer.fmt === 'cn') return p[0] + '年' + parseInt(p[1], 10) + '月' + parseInt(p[2], 10) + '日';
+          return p[0] + '/' + p[1] + '/' + p[2];
+        }
+
+        function textBBox(layer, content, W, H) {
+          var fontPx = Math.max(10, Math.round(W * layer.sizePct / 100));
+          ctx.font = '700 ' + fontPx + 'px "PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif';
+          var tw = ctx.measureText(content).width;
+          var w = tw + fontPx * 0.7, h = fontPx * 1.7;
+          return { x: layer.cx * W - w / 2, y: layer.cy * H - h / 2, w: w, h: h, fontPx: fontPx };
+        }
+
+        function collectLayers(W, H) {
+          var list = [];
+          var dc = dateContent();
+          if (dateLayer.on && dc) list.push({ id: 'date', bbox: textBBox(dateLayer, dc, W, H) });
+          if (textLayer.on && textLayer.text) list.push({ id: 'text', bbox: textBBox(textLayer, textLayer.text, W, H) });
+          if (appMode === 'merge' && mergeState.dir === 'overlay') {
+            var bi = baseIndex();
+            for (var i = mergeImgs.length - 1; i >= 0; i--) {
+              if (mergeImgs[i] && i !== bi) list.push({ id: 'ov' + i, idx: i, bbox: overlayBBox(i, W, H) });
+            }
+          }
+          return list;
+        }
+
+        function drawOverlayImages(W, H) {
+          var bi = baseIndex();
+          for (var i = 0; i < mergeImgs.length; i++) {
+            if (!mergeImgs[i] || i === bi) continue;
+            var b = overlayBBox(i, W, H);
+            ctx.save();
+            ctx.globalAlpha = overlayTf[i].opacity / 100;
+            ctx.drawImage(mergeImgs[i].img, b.x, b.y, b.w, b.h);
+            ctx.restore();
+          }
+        }
+
+        function drawOneText(c, layer, content, W, H) {
+          if (!layer.on || !content) return;
+          var b = textBBox(layer, content, W, H);
+          c.save();
+          c.font = '700 ' + b.fontPx + 'px "PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif';
+          c.fillStyle = hexToRgba(layer.color, layer.opacity / 100);
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(content, layer.cx * W, layer.cy * H);
+          c.restore();
+        }
+
+        function drawTextDateLayers(c, W, H) {
+          drawOneText(c, textLayer, textLayer.text, W, H);
+          drawOneText(c, dateLayer, dateContent(), W, H);
+        }
+
+        function drawSelection(W, H) {
+          if (!selectedId) return;
+          var layers = collectLayers(W, H), sel = null, i;
+          for (i = 0; i < layers.length; i++) if (layers[i].id === selectedId) { sel = layers[i]; break; }
+          if (!sel) return;
+          var b = sel.bbox;
+          ctx.save();
+          ctx.strokeStyle = '#ff6b35';
+          ctx.lineWidth = Math.max(2, W * 0.003);
+          ctx.setLineDash([Math.max(6, W * 0.008), Math.max(4, W * 0.005)]);
+          ctx.strokeRect(b.x, b.y, b.w, b.h);
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.arc(b.x + b.w, b.y + b.h, Math.max(7, W * 0.011), 0, Math.PI * 2);
+          ctx.fillStyle = '#ff6b35';
+          ctx.fill();
+          ctx.lineWidth = Math.max(2, W * 0.0025);
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        /* ---------- main draw ---------- */
+        function draw(exportMode) {
+          if (appMode === 'single') {
+            if (!img) return;
+            var W = img.naturalWidth, H = img.naturalHeight;
+            canvas.width = W; canvas.height = H;
+            ctx.clearRect(0, 0, W, H);
+            ctx.drawImage(img, 0, 0, W, H);
+            applyWatermark(ctx, W, H);
+            drawTextDateLayers(ctx, W, H);
+            if (!exportMode) drawSelection(W, H);
+          } else {
+            var L = mergeLayout();
+            if (!L) return;
+            canvas.width = L.W; canvas.height = L.H;
+            ctx.fillStyle = mergeState.bg;
+            ctx.fillRect(0, 0, L.W, L.H);
+            L.placed.forEach(function (p) { ctx.drawImage(p.img, p.x, p.y, p.w, p.h); });
+            if (mergeState.dir === 'overlay') drawOverlayImages(L.W, L.H);
+            applyWatermark(ctx, L.W, L.H);
+            drawTextDateLayers(ctx, L.W, L.H);
+            if (!exportMode) drawSelection(L.W, L.H);
+          }
+        }
+
+        function redraw() { refreshStage(); draw(); }
+
+        /* ---------- single-image loading ---------- */
+        function loadFile(file) {
+          if (!file) return;
+          if (!isImageFile(file)) {
+            showErr('這個檔案看起來不是圖片，請換一張圖片試試。');
+            return;
+          }
+          showErr('');
+          srcName = file.name || 'pasted-image.png';
+          srcBase = baseOf(srcName);
+          srcMime = mimeFor(file);
+          var o = outFor(srcMime);
+          outMime = o.mime; outExt = o.ext;
+
+          var url = URL.createObjectURL(file);
+          var image = new Image();
+          image.onload = function () {
+            img = image;
+            document.getElementById('fiName').textContent = srcName;
+            document.getElementById('fiSize').textContent = image.naturalWidth + ' × ' + image.naturalHeight + ' px';
+            document.getElementById('fiType').textContent = (srcMime.replace('image/', '').toUpperCase()) +
+              (outMime !== srcMime ? '（匯出為 ' + outExt.toUpperCase() + '）' : '');
+            document.getElementById('fileinfo').style.display = 'block';
+            dlNote.textContent = '下載的檔案與原圖相同格式、相同解析度。';
+            redraw();
+          };
+          image.onerror = function () {
+            URL.revokeObjectURL(url);
+            showErr('這張圖片讀不進來，可能格式不支援或檔案已損壞，請換一張試試。');
+          };
+          image.src = url;
+        }
+
+        dropzone.addEventListener('click', function () { fileInput.click(); });
+        dropzone.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+        });
+        fileInput.addEventListener('change', function () {
+          if (fileInput.files && fileInput.files[0]) loadFile(fileInput.files[0]);
+          fileInput.value = '';
+        });
+        ['dragenter', 'dragover'].forEach(function (ev) {
+          dropzone.addEventListener(ev, function (e) { e.preventDefault(); dropzone.classList.add('drag'); });
+        });
+        ['dragleave', 'drop'].forEach(function (ev) {
+          dropzone.addEventListener(ev, function (e) { e.preventDefault(); dropzone.classList.remove('drag'); });
+        });
+        dropzone.addEventListener('drop', function (e) {
+          var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (f) loadFile(f);
+        });
+        document.getElementById('removeBtn').addEventListener('click', function () {
+          img = null;
+          document.getElementById('fileinfo').style.display = 'none';
+          showErr('');
+          redraw();
+        });
+
+        /* ---------- merge slots ---------- */
+        var slotRefs = [];
+        (function buildSlots() {
+          var container = document.getElementById('slots');
+          for (var i = 0; i < 3; i++) {
+            (function (idx) {
+              var slot = document.createElement('div');
+              slot.className = 'slot';
+
+              var head = document.createElement('div');
+              head.className = 'slot-head';
+              var num = document.createElement('span');
+              num.className = 'slot-num';
+              num.textContent = '圖片 ' + (idx + 1);
+              var remove = document.createElement('button');
+              remove.type = 'button';
+              remove.className = 'slot-remove hidden';
+              remove.textContent = '移除';
+              head.appendChild(num);
+              head.appendChild(remove);
+
+              var drop = document.createElement('div');
+              drop.className = 'slot-drop';
+              drop.setAttribute('role', 'button');
+              drop.setAttribute('tabindex', '0');
+              drop.setAttribute('aria-label', '選擇圖片 ' + (idx + 1));
+              var thumb = document.createElement('img');
+              thumb.className = 'hidden';
+              thumb.alt = '圖片 ' + (idx + 1) + ' 預覽';
+              var empty = document.createElement('div');
+              empty.className = 'slot-empty';
+              empty.textContent = '＋ 點這裡選擇圖片，或把圖片拖到這裡';
+              drop.appendChild(thumb);
+              drop.appendChild(empty);
+
+              var info = document.createElement('div');
+              info.className = 'slot-info hidden';
+
+              var input = document.createElement('input');
+              input.type = 'file';
+              input.accept = 'image/*';
+              input.className = 'hidden';
+
+              slot.appendChild(head);
+              slot.appendChild(drop);
+              slot.appendChild(info);
+              slot.appendChild(input);
+              container.appendChild(slot);
+
+              slotRefs.push({ drop: drop, thumb: thumb, empty: empty, info: info, remove: remove, input: input });
+
+              drop.addEventListener('click', function () { input.click(); });
+              drop.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }
+              });
+              input.addEventListener('change', function () {
+                if (input.files && input.files[0]) loadMergeFile(idx, input.files[0]);
+                input.value = '';
+              });
+              ['dragenter', 'dragover'].forEach(function (ev) {
+                drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('drag'); });
+              });
+              ['dragleave', 'drop'].forEach(function (ev) {
+                drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('drag'); });
+              });
+              drop.addEventListener('drop', function (e) {
+                var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+                if (f) loadMergeFile(idx, f);
+              });
+              remove.addEventListener('click', function () { removeMerge(idx); });
+            })(i);
+          }
+        })();
+
+        function loadMergeFile(idx, file) {
+          if (!file) return;
+          if (!isImageFile(file)) {
+            showErr('這個檔案看起來不是圖片，請換一張圖片試試。');
+            return;
+          }
+          showErr('');
+          var name = file.name || ('pasted-image-' + (idx + 1) + '.png');
+          var mime = mimeFor(file);
+          var url = URL.createObjectURL(file);
+          var image = new Image();
+          image.onload = function () {
+            if (mergeImgs[idx] && mergeImgs[idx].url) URL.revokeObjectURL(mergeImgs[idx].url);
+            mergeImgs[idx] = { img: image, name: name, base: baseOf(name), mime: mime, url: url };
+            var r = slotRefs[idx];
+            r.thumb.src = url;
+            r.thumb.classList.remove('hidden');
+            r.empty.classList.add('hidden');
+            r.remove.classList.remove('hidden');
+            r.info.textContent = name + ' · ' + image.naturalWidth + ' × ' + image.naturalHeight + ' px';
+            r.info.classList.remove('hidden');
+            var first = mergeImgs.filter(Boolean)[0];
+            var o = outFor(first.mime);
+            mergeOutMime = o.mime; mergeOutExt = o.ext;
+            dlNote.textContent = '合併後的檔案格式跟第一張載入的圖片相同（' + mergeOutExt.toUpperCase() + '）。';
+            redraw();
+          };
+          image.onerror = function () {
+            URL.revokeObjectURL(url);
+            showErr('這張圖片讀不進來，可能格式不支援或檔案已損壞，請換一張試試。');
+          };
+          image.src = url;
+        }
+
+        function removeMerge(idx) {
+          if (mergeImgs[idx] && mergeImgs[idx].url) URL.revokeObjectURL(mergeImgs[idx].url);
+          mergeImgs[idx] = null;
+          var r = slotRefs[idx];
+          r.thumb.removeAttribute('src');
+          r.thumb.classList.add('hidden');
+          r.empty.classList.remove('hidden');
+          r.remove.classList.add('hidden');
+          r.info.classList.add('hidden');
+          r.info.textContent = '';
+          var first = mergeImgs.filter(Boolean)[0];
+          if (first) {
+            var o = outFor(first.mime);
+            mergeOutMime = o.mime; mergeOutExt = o.ext;
+          }
+          showErr('');
+          redraw();
+        }
+
+        /* ---------- paste ---------- */
+        document.addEventListener('paste', function (e) {
+          var files = e.clipboardData && e.clipboardData.files;
+          if (!files || !files[0]) return;
+          if (appMode === 'merge') {
+            var idx = mergeImgs.indexOf(null);
+            if (idx === -1) {
+              showErr('三個位置都已經有圖片了，先移除一張再貼上。');
+              return;
+            }
+            loadMergeFile(idx, files[0]);
+          } else {
+            loadFile(files[0]);
+          }
+        });
+
+        /* ---------- tool mode switch ---------- */
+        var toolSingle = document.getElementById('toolSingle');
+        var toolMerge = document.getElementById('toolMerge');
+        function setAppMode(m) {
+          appMode = m;
+          toolSingle.classList.toggle('on', m === 'single');
+          toolMerge.classList.toggle('on', m === 'merge');
+          document.getElementById('singleUpload').classList.toggle('hidden', m !== 'single');
+          document.getElementById('mergeUpload').classList.toggle('hidden', m !== 'merge');
+          document.getElementById('mergePanel').classList.toggle('hidden', m !== 'merge');
+          document.getElementById('step1Label').textContent = m === 'single' ? '載入圖片' : '分開載入圖片（最多 3 張）';
+          dlNote.textContent = m === 'single'
+            ? '下載的檔案與原圖相同格式、相同解析度。'
+            : '合併後的檔案格式跟第一張載入的圖片相同（' + mergeOutExt.toUpperCase() + '）。';
+          showErr('');
+          redraw();
+        }
+        toolSingle.addEventListener('click', function () { setAppMode('single'); });
+        toolMerge.addEventListener('click', function () { setAppMode('merge'); });
+
+        /* ---------- merge settings ---------- */
+        var dirV = document.getElementById('dirV');
+        var dirH = document.getElementById('dirH');
+        var dirOverlay = document.getElementById('dirOverlay');
+        function setDir(d) {
+          mergeState.dir = d;
+          dirV.classList.toggle('on', d === 'v');
+          dirH.classList.toggle('on', d === 'h');
+          dirOverlay.classList.toggle('on', d === 'overlay');
+          var ov = d === 'overlay';
+          document.getElementById('mGapField').classList.toggle('hidden', ov);
+          document.getElementById('mBgField').classList.toggle('hidden', ov);
+          document.getElementById('overlayFields').classList.toggle('hidden', !ov);
+          document.getElementById('mergeModeHint').textContent = ov
+            ? '上下層方式：第一張載入的圖片當底圖鋪滿畫面，其他圖片疊在上層。浮水印、文字與日期圖層都會再疊在最上面。'
+            : '直向合併時，各張會等比例縮放到相同寬度；橫向合併時，會縮放到相同高度。浮水印會套用在合併後的整張圖片上，使用下方第 2 步的浮水印設定。';
+          if (!ov && selectedId && selectedId.indexOf('ov') === 0) selectedId = null;
+          redraw();
+        }
+        dirV.addEventListener('click', function () { setDir('v'); });
+        dirH.addEventListener('click', function () { setDir('h'); });
+        dirOverlay.addEventListener('click', function () { setDir('overlay'); });
+
+        var mGapRange = document.getElementById('mGapRange');
+        var mGapVal = document.getElementById('mGapVal');
+        function updGap() {
+          mergeState.gap = parseFloat(mGapRange.value);
+          mGapVal.textContent = mergeState.gap + ' px';
+          redraw();
+        }
+        mGapRange.addEventListener('input', updGap);
+        mGapVal.textContent = mergeState.gap + ' px';
+
+        var mBgColor = document.getElementById('mBgColor');
+        mBgColor.addEventListener('input', function () { mergeState.bg = mBgColor.value; draw(); });
+        document.getElementById('mBgWhite').addEventListener('click', function () { mergeState.bg = '#ffffff'; mBgColor.value = '#ffffff'; draw(); });
+        document.getElementById('mBgBlack').addEventListener('click', function () { mergeState.bg = '#111111'; mBgColor.value = '#111111'; draw(); });
+
+        /* ---------- watermark settings ---------- */
+        function bindRange(id, valId, key, fmt) {
+          var el = document.getElementById(id), val = document.getElementById(valId);
+          function upd() {
+            state[key] = parseFloat(el.value);
+            val.textContent = fmt(state[key]);
+            draw();
+          }
+          el.addEventListener('input', upd);
+          val.textContent = fmt(parseFloat(el.value));
+        }
+        bindRange('sizeRange', 'sizeVal', 'sizePct', function (v) { return '（圖片寬度的 ' + v + '%）'; });
+        bindRange('opacityRange', 'opacityVal', 'opacity', function (v) { return v + '%'; });
+        bindRange('rotateRange', 'rotateVal', 'rotate', function (v) { return v + '°'; });
+        bindRange('gapRange', 'gapVal', 'gap', function (v) { return v + ' px 基準'; });
+        bindRange('qualityRange', 'qualityVal', 'quality', function (v) { return v + '%'; });
+
+        document.getElementById('wmText').addEventListener('input', function (e) {
+          state.text = e.target.value;
+          draw();
+        });
+
+        var modeSingle = document.getElementById('modeSingle');
+        var modeTile = document.getElementById('modeTile');
+        function setMode(m) {
+          state.mode = m;
+          modeSingle.classList.toggle('on', m === 'single');
+          modeTile.classList.toggle('on', m === 'tile');
+          document.getElementById('posField').classList.toggle('hidden', m !== 'single');
+          document.getElementById('gapField').classList.toggle('hidden', m !== 'tile');
+          if (m === 'tile' && state.rotate === 0) {
+            state.rotate = -25;
+            var r = document.getElementById('rotateRange');
+            r.value = -25;
+            document.getElementById('rotateVal').textContent = '-25°';
+          }
+          draw();
+        }
+        modeSingle.addEventListener('click', function () { setMode('single'); });
+        modeTile.addEventListener('click', function () { setMode('tile'); });
+
+        document.getElementById('posgrid').addEventListener('click', function (e) {
+          var btn = e.target.closest('button[data-pos]');
+          if (!btn) return;
+          state.pos = btn.getAttribute('data-pos');
+          this.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === btn); });
+          draw();
+        });
+
+        var colorInput = document.getElementById('colorInput');
+        colorInput.addEventListener('input', function () { state.color = colorInput.value; draw(); });
+        document.getElementById('swWhite').addEventListener('click', function () { state.color = '#ffffff'; colorInput.value = '#ffffff'; draw(); });
+        document.getElementById('swBlack').addEventListener('click', function () { state.color = '#111111'; colorInput.value = '#111111'; draw(); });
+
+        /* ---------- text / date / overlay layer controls ---------- */
+        function clampNum(v, a, b) { return Math.min(b, Math.max(a, v)); }
+
+        function updateDragHint() {
+          var el = document.getElementById('dragHint');
+          if (!el) return;
+          var has = false;
+          if (canvas.width && !canvas.classList.contains('hidden')) {
+            has = collectLayers(canvas.width, canvas.height).length > 0;
+          }
+          el.classList.toggle('hidden', !has);
+        }
+
+        function layerById(id) {
+          if (id === 'text') return textLayer;
+          if (id === 'date') return dateLayer;
+          if (id && id.indexOf('ov') === 0) return overlayTf[parseInt(id.slice(2), 10)];
+          return null;
+        }
+
+        function syncTextUI() {
+          document.getElementById('textSizeRange').value = textLayer.sizePct;
+          document.getElementById('textSizeVal').textContent = '（圖片寬度的 ' + textLayer.sizePct + '%）';
+          document.getElementById('textOpacityRange').value = textLayer.opacity;
+          document.getElementById('textOpacityVal').textContent = textLayer.opacity + '%';
+          document.getElementById('textXRange').value = Math.round(textLayer.cx * 100);
+          document.getElementById('textXVal').textContent = Math.round(textLayer.cx * 100) + '%';
+          document.getElementById('textYRange').value = Math.round(textLayer.cy * 100);
+          document.getElementById('textYVal').textContent = Math.round(textLayer.cy * 100) + '%';
+          document.getElementById('textColor').value = textLayer.color;
+        }
+
+        function syncDateUI() {
+          document.getElementById('dateSizeRange').value = dateLayer.sizePct;
+          document.getElementById('dateSizeVal').textContent = '（圖片寬度的 ' + dateLayer.sizePct + '%）';
+          document.getElementById('dateOpacityRange').value = dateLayer.opacity;
+          document.getElementById('dateOpacityVal').textContent = dateLayer.opacity + '%';
+          document.getElementById('dateXRange').value = Math.round(dateLayer.cx * 100);
+          document.getElementById('dateXVal').textContent = Math.round(dateLayer.cx * 100) + '%';
+          document.getElementById('dateYRange').value = Math.round(dateLayer.cy * 100);
+          document.getElementById('dateYVal').textContent = Math.round(dateLayer.cy * 100) + '%';
+          document.getElementById('dateColor').value = dateLayer.color;
+        }
+
+        function syncOvButtons() {
+          document.getElementById('ovBtn1').classList.toggle('on', ovSelIdx === 1);
+          document.getElementById('ovBtn2').classList.toggle('on', ovSelIdx === 2);
+        }
+
+        function syncOverlayUI() {
+          var tf = overlayTf[ovSelIdx];
+          document.getElementById('ovSizeRange').value = Math.round(tf.scale * 100);
+          document.getElementById('ovSizeVal').textContent = '（底圖寬度的 ' + Math.round(tf.scale * 100) + '%）';
+          document.getElementById('ovOpacityRange').value = tf.opacity;
+          document.getElementById('ovOpacityVal').textContent = tf.opacity + '%';
+          document.getElementById('ovXRange').value = Math.round(tf.cx * 100);
+          document.getElementById('ovXVal').textContent = Math.round(tf.cx * 100) + '%';
+          document.getElementById('ovYRange').value = Math.round(tf.cy * 100);
+          document.getElementById('ovYVal').textContent = Math.round(tf.cy * 100) + '%';
+          syncOvButtons();
+        }
+
+        function syncLayerUI(id) {
+          if (id === 'text') syncTextUI();
+          else if (id === 'date') syncDateUI();
+          else if (id && id.indexOf('ov') === 0) { ovSelIdx = parseInt(id.slice(2), 10); syncOverlayUI(); }
+        }
+
+        /* text layer bindings */
+        document.getElementById('customText').addEventListener('input', function (e) {
+          textLayer.text = e.target.value;
+          if (textLayer.text) selectedId = 'text';
+          draw(); updateDragHint();
+        });
+        document.getElementById('textToggle').addEventListener('click', function () {
+          textLayer.on = !textLayer.on;
+          this.classList.toggle('on', textLayer.on);
+          this.textContent = textLayer.on ? '開啟中' : '已關閉';
+          document.getElementById('textFields').classList.toggle('hidden', !textLayer.on);
+          if (!textLayer.on && selectedId === 'text') selectedId = null;
+          draw(); updateDragHint();
+        });
+        document.getElementById('textSizeRange').addEventListener('input', function () { textLayer.sizePct = parseFloat(this.value); syncTextUI(); draw(); });
+        document.getElementById('textOpacityRange').addEventListener('input', function () { textLayer.opacity = parseFloat(this.value); syncTextUI(); draw(); });
+        document.getElementById('textXRange').addEventListener('input', function () { textLayer.cx = parseFloat(this.value) / 100; syncTextUI(); draw(); });
+        document.getElementById('textYRange').addEventListener('input', function () { textLayer.cy = parseFloat(this.value) / 100; syncTextUI(); draw(); });
+        var textColorEl = document.getElementById('textColor');
+        textColorEl.addEventListener('input', function () { textLayer.color = textColorEl.value; draw(); });
+        document.getElementById('textSwWhite').addEventListener('click', function () { textLayer.color = '#ffffff'; syncTextUI(); draw(); });
+        document.getElementById('textSwBlack').addEventListener('click', function () { textLayer.color = '#111111'; syncTextUI(); draw(); });
+
+        /* date layer bindings */
+        document.getElementById('dateToggle').addEventListener('click', function () {
+          dateLayer.on = !dateLayer.on;
+          this.classList.toggle('on', dateLayer.on);
+          this.textContent = dateLayer.on ? '開啟中' : '已關閉';
+          document.getElementById('dateFields').classList.toggle('hidden', !dateLayer.on);
+          if (dateLayer.on) selectedId = 'date';
+          if (!dateLayer.on && selectedId === 'date') selectedId = null;
+          draw(); updateDragHint();
+        });
+        document.getElementById('dateInput').addEventListener('input', function () { draw(); updateDragHint(); });
+        document.getElementById('dateInput').addEventListener('change', function () { draw(); updateDragHint(); });
+        var dateFmtSlash = document.getElementById('dateFmtSlash');
+        var dateFmtCn = document.getElementById('dateFmtCn');
+        function setDateFmt(f) {
+          dateLayer.fmt = f;
+          dateFmtSlash.classList.toggle('on', f === 'slash');
+          dateFmtCn.classList.toggle('on', f === 'cn');
+          draw();
+        }
+        dateFmtSlash.addEventListener('click', function () { setDateFmt('slash'); });
+        dateFmtCn.addEventListener('click', function () { setDateFmt('cn'); });
+        document.getElementById('dateSizeRange').addEventListener('input', function () { dateLayer.sizePct = parseFloat(this.value); syncDateUI(); draw(); });
+        document.getElementById('dateOpacityRange').addEventListener('input', function () { dateLayer.opacity = parseFloat(this.value); syncDateUI(); draw(); });
+        document.getElementById('dateXRange').addEventListener('input', function () { dateLayer.cx = parseFloat(this.value) / 100; syncDateUI(); draw(); });
+        document.getElementById('dateYRange').addEventListener('input', function () { dateLayer.cy = parseFloat(this.value) / 100; syncDateUI(); draw(); });
+        var dateColorEl = document.getElementById('dateColor');
+        dateColorEl.addEventListener('input', function () { dateLayer.color = dateColorEl.value; draw(); });
+        document.getElementById('dateSwWhite').addEventListener('click', function () { dateLayer.color = '#ffffff'; syncDateUI(); draw(); });
+        document.getElementById('dateSwBlack').addEventListener('click', function () { dateLayer.color = '#111111'; syncDateUI(); draw(); });
+
+        /* overlay layer bindings */
+        document.getElementById('ovBtn1').addEventListener('click', function () { ovSelIdx = 1; selectedId = 'ov1'; syncOverlayUI(); draw(); });
+        document.getElementById('ovBtn2').addEventListener('click', function () { ovSelIdx = 2; selectedId = 'ov2'; syncOverlayUI(); draw(); });
+        document.getElementById('ovSizeRange').addEventListener('input', function () { overlayTf[ovSelIdx].scale = parseFloat(this.value) / 100; syncOverlayUI(); draw(); });
+        document.getElementById('ovOpacityRange').addEventListener('input', function () { overlayTf[ovSelIdx].opacity = parseFloat(this.value); syncOverlayUI(); draw(); });
+        document.getElementById('ovXRange').addEventListener('input', function () { overlayTf[ovSelIdx].cx = parseFloat(this.value) / 100; syncOverlayUI(); draw(); });
+        document.getElementById('ovYRange').addEventListener('input', function () { overlayTf[ovSelIdx].cy = parseFloat(this.value) / 100; syncOverlayUI(); draw(); });
+
+        /* ---------- canvas drag / resize ---------- */
+        var dragState = null;
+        function canvasPos(e) {
+          var r = canvas.getBoundingClientRect();
+          if (!r.width || !r.height) return { x: 0, y: 0 };
+          return { x: (e.clientX - r.left) * canvas.width / r.width, y: (e.clientY - r.top) * canvas.height / r.height };
+        }
+        function snapOf(id) {
+          var s = layerById(id);
+          return { cx: s.cx, cy: s.cy, scale: s.scale, sizePct: s.sizePct };
+        }
+        canvas.addEventListener('pointerdown', function (e) {
+          if (canvas.classList.contains('hidden') || !canvas.width) return;
+          var W = canvas.width, H = canvas.height;
+          var layers = collectLayers(W, H);
+          if (!layers.length) return;
+          var pos = canvasPos(e);
+          var rect = canvas.getBoundingClientRect();
+          var hr = Math.max(7, W * 0.011) + 14 * (W / Math.max(1, rect.width));
+          var i, L, b;
+          if (selectedId) {
+            for (i = 0; i < layers.length; i++) {
+              if (layers[i].id === selectedId) {
+                b = layers[i].bbox;
+                if (Math.hypot(pos.x - (b.x + b.w), pos.y - (b.y + b.h)) <= hr) {
+                  dragState = { mode: 'resize', id: selectedId, centerX: b.x + b.w / 2, centerY: b.y + b.h / 2, startDist: Math.max(1, Math.hypot(pos.x - (b.x + b.w / 2), pos.y - (b.y + b.h / 2))), orig: snapOf(selectedId) };
+                  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+                  e.preventDefault();
+                  return;
+                }
+              }
+            }
+          }
+          for (i = 0; i < layers.length; i++) {
+            L = layers[i]; b = L.bbox;
+            if (pos.x >= b.x && pos.x <= b.x + b.w && pos.y >= b.y && pos.y <= b.y + b.h) {
+              selectedId = L.id;
+              if (L.id.indexOf('ov') === 0) syncLayerUI(L.id);
+              dragState = { mode: 'move', id: L.id, startX: pos.x, startY: pos.y, orig: snapOf(L.id) };
+              try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+              draw();
+              e.preventDefault();
+              return;
+            }
+          }
+          if (selectedId) { selectedId = null; draw(); }
+        });
+        canvas.addEventListener('pointermove', function (e) {
+          if (!dragState) return;
+          var pos = canvasPos(e);
+          var s = layerById(dragState.id);
+          if (!s) { dragState = null; return; }
+          var W = canvas.width, H = canvas.height;
+          if (dragState.mode === 'move') {
+            s.cx = clampNum(dragState.orig.cx + (pos.x - dragState.startX) / W, 0, 1);
+            s.cy = clampNum(dragState.orig.cy + (pos.y - dragState.startY) / H, 0, 1);
+          } else {
+            var f = Math.hypot(pos.x - dragState.centerX, pos.y - dragState.centerY) / dragState.startDist;
+            if (dragState.id.indexOf('ov') === 0) s.scale = clampNum(dragState.orig.scale * f, 0.05, 1.2);
+            else s.sizePct = clampNum(dragState.orig.sizePct * f, 1.5, 30);
+          }
+          syncLayerUI(dragState.id);
+          draw();
+        });
+        function endDrag() { dragState = null; }
+        canvas.addEventListener('pointerup', endDrag);
+        canvas.addEventListener('pointercancel', endDrag);
+
+        /* init layer UI */
+        (function initLayers() {
+          var t = new Date();
+          var mm = ('0' + (t.getMonth() + 1)).slice(-2);
+          var dd = ('0' + t.getDate()).slice(-2);
+          var di = document.getElementById('dateInput');
+          if (di && !di.value) di.value = t.getFullYear() + '-' + mm + '-' + dd;
+          syncTextUI();
+          syncDateUI();
+          syncOverlayUI();
+        })();
+
+        /* ---------- download ---------- */
+        downloadBtn.addEventListener('click', function () {
+          if (appMode === 'single' && !img) return;
+          if (appMode === 'merge' && mergeCount() < 2) return;
+          draw(true);
+          var mime = currentOutMime();
+          var ext = appMode === 'merge' ? mergeOutExt : outExt;
+          var fname = appMode === 'merge' ? mergeFileName() : outFileName();
+          var fallbackBase = appMode === 'merge' ? mergeFileName().replace(/\.[^.]+$/, '') : (srcBase || 'image') + '_浮水印';
+          var done = function (blob) {
+            if (!blob) {
+              canvas.toBlob(function (b2) {
+                if (!b2) { showErr('匯出失敗，請再試一次。'); return; }
+                triggerDownload(b2, fallbackBase + '.png');
+                dlNote.textContent = '此瀏覽器無法輸出 ' + ext.toUpperCase() + '，已改存成 PNG。';
+                draw();
+              }, 'image/png');
+              return;
+            }
+            triggerDownload(blob, fname);
+            draw();
+          };
+          if (mime === 'image/jpeg') canvas.toBlob(done, mime, state.quality / 100);
+          else canvas.toBlob(done, mime);
+        });
+
+        function triggerDownload(blob, name) {
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = name;
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+        }
+
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { draw(); });
+      })();
+    </script>
+  </body>
+</html>
